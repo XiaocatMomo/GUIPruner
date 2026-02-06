@@ -13,6 +13,6 @@ pip install -r requirements.txt
 ## Inference
 We provide scripts to evaluate on GUI-Odyssey.
 ```bash
-python Odssey_eval.py
+python Odyssey_eval.py
 ```
 We will make the complete code available after the paper is accepted.
