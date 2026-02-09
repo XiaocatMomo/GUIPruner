@@ -14,7 +14,7 @@ output_dir = "./data/data_process"
 PROMPT_ORIGIN = "Please generate the next move according to the instruction, previous actions, previous ui screenshot and current ui screenshot. Instruction: {}.\n"
 
 def decode_action(action, info):
-    """Convert action to AITW format JSON string"""
+    
     if action == 'CLICK' or action == "LONG_PRESS":
         if info == 'KEY_HOME':
             action_type = 6  
@@ -63,7 +63,7 @@ def decode_action(action, info):
 
 
 def get_all_annotation_files():
-    """Get all JSON files in the annotations directory"""
+    
     if not os.path.exists(anno_base):
         raise FileNotFoundError(f"Annotations directory does not exist: {anno_base}")
     
@@ -76,7 +76,7 @@ def get_all_annotation_files():
     return annotation_files
 
 def load_split_file(split_file_path, test_spilt_n: int = 1):
-    """Load train/test split from split file"""
+    
     if not os.path.exists(split_file_path):
         raise FileNotFoundError(f"Split file does not exist: {split_file_path}")
     
@@ -234,7 +234,7 @@ def build_standard_dataset(his_len=4, instr_level='high',test_spilt_n=3):
     return train_data, test_data
 
 def main(args):
-    """Main function"""
+    
     print(f"Starting data processing, history length: {args.his_len}, instruction level: {args.level}")
     
 
