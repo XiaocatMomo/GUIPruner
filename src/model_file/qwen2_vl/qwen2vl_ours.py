@@ -75,7 +75,7 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
                 past_seen_tokens, past_seen_tokens + inputs_embeds.shape[1], device=inputs_embeds.device
             )
 
-        # the hard coded `3` is for temporal, height and width.
+        
         if position_ids is None:
             position_ids = cache_position.view(1, 1, -1).expand(3, inputs_embeds.shape[0], -1)
         elif position_ids.dim() == 2:
@@ -87,10 +87,10 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
 
         hidden_states = inputs_embeds
 
-        # create position embeddings to be shared across the decoder layers
+        
         position_embeddings = self.rotary_emb(hidden_states, position_ids)
 
-        # decoder layers
+        
         all_hidden_states = () if output_hidden_states else None
         all_self_attns = () if output_attentions else None
         next_decoder_cache = None
@@ -149,11 +149,11 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
                 if need_attn_prune:
 
                     
-                    attn_weights = layer_outputs[1]  # (batch, num_heads, seq_len, seq_len)
+                    attn_weights = layer_outputs[1]  
                     if attn_weights is not None:
 
                         
-                        attn_weights_0 = attn_weights[0]  # (num_heads, seq_len, seq_len)
+                        attn_weights_0 = attn_weights[0]  
                         
                         current_frame_keep_mask = SSP(
                             attn_weights=attn_weights_0,
@@ -192,7 +192,7 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
 
         hidden_states = self.norm(hidden_states)
 
-        # add hidden states from the last decoder layer
+        
         if output_hidden_states:
             all_hidden_states += (hidden_states,)
 
@@ -207,7 +207,7 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
             attentions=all_self_attns,
         )
 
-    # Copied from transformers.models.llama.modeling_llama.LlamaModel._update_causal_mask
+    
     def _update_causal_mask(
         self,
         attention_mask: torch.Tensor,
@@ -221,13 +221,11 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
                 return attention_mask
             return None
 
-        # For SDPA, when possible, we will rely on its `is_causal` argument instead of its `attn_mask` argument, in
-        # order to dispatch on Flash Attention 2. This feature is not compatible with static cache, as SDPA will fail
-        # to infer the attention mask.
+
         past_seen_tokens = past_key_values.get_seq_length() if past_key_values is not None else 0
         using_static_cache = isinstance(past_key_values, StaticCache)
 
-        # When output attentions is True, sdpa implementation's forward method calls the eager implementation's forward
+        
         if self.config._attn_implementation == "sdpa" and not using_static_cache and not output_attentions:
             if AttentionMaskConverter._ignore_causal_mask_sdpa(
                 attention_mask,
@@ -249,7 +247,7 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
                 else past_seen_tokens + sequence_length + 1
             )
 
-        # In case the provided `attention` mask is 2D, we generate a causal mask here (4D).
+        
         causal_mask = _prepare_4d_causal_attention_mask_with_cache_position(
             attention_mask,
             sequence_length=sequence_length,
@@ -267,9 +265,7 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
             and attention_mask.device.type == "cuda"
             and not output_attentions
         ):
-            # Attend to all tokens in fully masked rows in the causal_mask, for example the relevant first rows when
-            # using left padding. This is required by F.scaled_dot_product_attention memory-efficient attention path.
-            # Details: https://github.com/pytorch/pytorch/issues/110213
+
             causal_mask = AttentionMaskConverter._unmask_unattended(causal_mask, min_dtype)
 
         return causal_mask
@@ -375,7 +371,7 @@ def SSP(
     
 
     if remaining_quota > 0 and bg_indices.numel() > 0:
-        # m = min(bg_attn_ratio, current_retention_ratio)
+       
         m = bg_attn_ratio * current_retention_ratio
         num_bg_attn_keep = min(int(bg_indices.numel() * m), int(remaining_quota))
         if num_bg_attn_keep > 0:
@@ -506,14 +502,14 @@ class Qwen2VLForConditionalGeneration_ours(Qwen2VLForConditionalGeneration):
 
         loss = None
         if labels is not None:
-            # Shift so that tokens < n predict n
+            
             shift_logits = logits[..., :-1, :].contiguous()
             shift_labels = labels[..., 1:].contiguous()
-            # Flatten the tokens
+            
             loss_fct = CrossEntropyLoss()
             shift_logits = shift_logits.view(-1, self.config.vocab_size)
             shift_labels = shift_labels.view(-1)
-            # Enable model parallelism
+            
             shift_labels = shift_labels.to(shift_logits.device)
             loss = loss_fct(shift_logits, shift_labels)
 

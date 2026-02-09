@@ -8,7 +8,7 @@ from training.data import make_supervised_data_module
 from training.params import DataArguments, ModelArguments, TrainingArguments
 from training.train_utils import get_peft_state_maybe_zero_3, get_peft_state_non_lora_maybe_zero_3, safe_save_model_for_hf_trainer
 import pathlib
-# from liger_kernel.transformers import apply_liger_kernel_to_qwen2_vl
+
 
 local_rank = None
 
@@ -21,7 +21,7 @@ def find_target_linear_names(model, num_lora_modules=-1, lora_namespan_exclude=[
     embedding_cls = torch.nn.modules.Embedding
     lora_module_names = []
 
-    # print(lora_namespan_exclude)
+    
 
     for name, module in model.named_modules():
         if any(ex_keyword in name for ex_keyword in lora_namespan_exclude):
@@ -46,7 +46,7 @@ def configure_vision_tower(model, training_args, compute_dtype, device):
     vision_model_params = model.visual.parameters()
     set_requires_grad(vision_model_params, not training_args.freeze_vision_tower)
     
-    # Handle merger specifically
+   
     merger_params = model.visual.merger.parameters()
     set_requires_grad(merger_params, training_args.tune_merger)
 
@@ -102,10 +102,10 @@ import time
 
 def train():
     global local_rank
-    # time.sleep(3600)
+    
     parser = HfArgumentParser(
         (ModelArguments, DataArguments, TrainingArguments))
-    # apply_liger_kernel_to_qwen2_vl()
+    
     
     model_args, data_args, training_args = parser.parse_args_into_dataclasses()
     local_rank = training_args.local_rank

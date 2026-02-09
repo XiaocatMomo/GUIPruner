@@ -72,7 +72,7 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                 )
                 use_cache = False
 
-        # torch.jit.trace() doesn't support cache objects in the output
+        
         if use_cache and past_key_values is None and not torch.jit.is_tracing():
             past_key_values = DynamicCache()
 
@@ -85,31 +85,21 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                 past_seen_tokens, past_seen_tokens + inputs_embeds.shape[1], device=inputs_embeds.device
             )
 
-        # the hard coded `3` is for temporal, height and width.
+       
         if position_ids is None:
             position_ids = cache_position.view(1, 1, -1).expand(3, inputs_embeds.shape[0], -1)
         elif position_ids.ndim == 2:
             position_ids = position_ids[None, ...].expand(3, position_ids.shape[0], -1)
 
-        # NOTE: we need to pass text position ids for packing. Qwen2-VL uses 3D positions
-        # where each dim indicates visual spatial positions for temporal/height/width grids.
-        # There are two scenarios when FA2-like packed masking might be activated.
-        # 1. User specifically passed packed `position_ids` and no attention mask.
-        #    In this case we expect the useer to create correct position ids for all 3 grids
-        #    and prepend text-only position ids to it. The final tensor will be [4, bs, seq-len]
-        # 2. User runs forward with no attention mask and no position ids. In this case, position ids
-        #    are prepared by the model (`get_rope_index`) as `[4, bs, seq-len]` tensor. Text-only positions are
-        #    prepended by us when creating positions so that the mask is constructed correctly. NOTE: failing to pass
-        #    text-only positions will cause incorrect mask construction, do not change `prepare_input_for_generation`
         if position_ids.ndim == 3 and position_ids.shape[0] == 4:
             text_position_ids = position_ids[0]
             position_ids = position_ids[1:]
         else:
             text_position_ids = position_ids[0]
 
-        # It may already have been prepared by e.g. `generate`
+        
         if not isinstance(causal_mask_mapping := attention_mask, dict):
-            # Prepare mask arguments
+            
             mask_kwargs = {
                 "config": self.config,
                 "input_embeds": inputs_embeds,
@@ -118,20 +108,20 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                 "past_key_values": past_key_values,
                 "position_ids": text_position_ids,
             }
-            # Create the masks
+            
             causal_mask_mapping = {
                 "full_attention": create_causal_mask(**mask_kwargs),
             }
-            # The sliding window alternating layers are not always activated depending on the config
+            
             if self.has_sliding_layers:
                 causal_mask_mapping["sliding_attention"] = create_sliding_window_causal_mask(**mask_kwargs)
 
         hidden_states = inputs_embeds
 
-        # create position embeddings to be shared across the decoder layers
+       
         position_embeddings = self.rotary_emb(hidden_states, position_ids)
 
-        # decoder layers
+        
         all_hidden_states = () if output_hidden_states else None
         all_self_attns = () if output_attentions else None
 
@@ -179,7 +169,7 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                 self.config._attn_implementation = original_attn_impl
             
             if is_prune_layer and need_attn_prune:
-                print(f" --------------------begin need_attn_prune (Qwen2.5)---------------")
+                
                 attn_weights = layer_outputs[1]  
                 if attn_weights is not None:
                     
@@ -323,9 +313,7 @@ class Qwen2_5_VLModel_ours(Qwen2_5_VLModel):
             n_image_features = image_embeds.shape[0]
             if not is_torchdynamo_compiling() and n_image_tokens != n_image_features:
                 print(f"Image features and image tokens do not match: tokens: {n_image_tokens}, features {n_image_features}")
-                # raise ValueError(
-                #     f"Image features and image tokens do not match: tokens: {n_image_tokens}, features {n_image_features}"
-                # )
+
             image_embeds = image_embeds.to(inputs_embeds.device, inputs_embeds.dtype)
             inputs_embeds = inputs_embeds.masked_scatter(image_mask, image_embeds)
 
@@ -353,10 +341,7 @@ class Qwen2_5_VLModel_ours(Qwen2_5_VLModel):
             inputs_embeds = inputs_embeds.masked_scatter(video_mask, video_embeds)
 
         if position_ids is None:
-            # Calculate RoPE index once per generation in the pre-fill stage only.
-            # When compiling, we can't check tensor values thus we check only input length
-            # It is safe to assume that `length!=1` means we're in pre-fill because compiled
-            # models currently cannot do asssisted decoding
+
             prefill_compiled_stage = is_torchdynamo_compiling() and (
                 (input_ids is not None and input_ids.shape[1] != 1)
                 or (inputs_embeds is not None and inputs_embeds.shape[1] != 1)
@@ -675,7 +660,7 @@ class Qwen2_5_VLForConditionalGeneration_ours(Qwen2_5_VLForConditionalGeneration
 
         hidden_states = outputs[0]
 
-        # Only compute necessary logits, and do not upcast them to float if we are not computing the loss
+        
         slice_indices = slice(-logits_to_keep, None) if isinstance(logits_to_keep, int) else logits_to_keep
         logits = self.lm_head(hidden_states[:, slice_indices, :])
 

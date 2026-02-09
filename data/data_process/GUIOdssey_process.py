@@ -17,7 +17,7 @@ def decode_action(action, info):
     """Convert action to AITW format JSON string"""
     if action == 'CLICK' or action == "LONG_PRESS":
         if info == 'KEY_HOME':
-            action_type = 6  # PRESS_HOME
+            action_type = 6  
             action_json = '{"action_type": 6}'
         elif info == 'KEY_BACK':
             action_type = 5  
@@ -29,7 +29,7 @@ def decode_action(action, info):
             click_point = [int(info[0][0]), int(info[0][1])]
             click_point_str = "({},{})".format(click_point[0], click_point[1])
             if action == 'CLICK':
-                action_type = 4  # DUAL_POINT
+                action_type = 4  
             elif action == "LONG_PRESS":
                 action_type = 12
             action_json = '{{"action_type": {}, "click_point": {}}}'.format(action_type, click_point_str)
@@ -43,19 +43,19 @@ def decode_action(action, info):
         delta_abs = np.abs(delta)
         
         if delta_abs[0] > delta_abs[1]:
-            action_type = 9 if delta[0] > 0 else 8  # RIGHT/LEFT
+            action_type = 9 if delta[0] > 0 else 8  
         else:
-            action_type = 1 if delta[1] < 0 else 0  # UP/DOWN
+            action_type = 1 if delta[1] < 0 else 0  
             
         action_json = '{{"action_type": {}}}'.format(action_type)
     elif action == 'TEXT': 
-        action_type = 3  # TYPE
+        action_type = 3  
         action_json = '{{"action_type": {}, "typed_text": "{}"}}'.format(action_type, info)
     elif action == 'COMPLETE':
-        action_type = 10  # STATUS_TASK_COMPLETE
+        action_type = 10  
         action_json = '{{"action_type": {}}}'.format(action_type)
     elif action == 'INCOMPLETE':
-        action_type = 11  # STATUS_TASK_IMPOSSIBLE
+        action_type = 11  
         action_json = '{{"action_type": {}}}'.format(action_type)
     else:
         raise ValueError(f'Unknown action {action}')
@@ -90,17 +90,17 @@ def load_split_file(split_file_path, test_spilt_n: int = 1):
     train_files = set(split_data['train'])
     all_test_files = set(split_data['test'])
 
-    # Randomly sample test files
+    
     if test_spilt_n > 1 and len(all_test_files) > 0:
         test_list = list(all_test_files)
         
-        # Calculate number of samples to keep
+        
         sample_size = max(1, len(test_list) // test_spilt_n)
         
-        # Set random seed for reproducibility
+        
         random.seed(42) 
         
-        # Random sampling
+        
         sampled_test_files = set(random.sample(test_list, sample_size))
         
         print(f"Sampled {len(sampled_test_files)} test files (1/{test_spilt_n} of original, {len(sampled_test_files)/len(all_test_files)*100:.1f}%)")
@@ -108,12 +108,12 @@ def load_split_file(split_file_path, test_spilt_n: int = 1):
         sampled_test_files = all_test_files
         print(f"Using all test files: {len(sampled_test_files)}")
     
-    # print(f"Loaded split file: {len(train_files)} train files, {len(test_files)} test files")
+    
     
     return train_files,sampled_test_files
 
 def display_samples(data_list, title, num_samples=5):
-    """Display sample conversations"""
+    
     print("\n" + "="*80)
     print(f"{title} (showing first {min(num_samples, len(data_list))} samples):")
     print("="*80)
@@ -126,7 +126,7 @@ def display_samples(data_list, title, num_samples=5):
 
 
 def build_standard_dataset(his_len=4, instr_level='high',test_spilt_n=3):
-    """Build standard training dataset, split into train and test sets"""
+    
     os.makedirs(output_dir, exist_ok=True)
     annotation_files = get_all_annotation_files()
     
@@ -159,10 +159,10 @@ def build_standard_dataset(his_len=4, instr_level='high',test_spilt_n=3):
                     
                 img_abs_path = os.path.join(pic_base, image)
                 
-                # Build the same prompt format as AITW
+               
                 prompt = PROMPT_ORIGIN.format(instruction)
                 
-                # Add historical actions and images (up to his_len)
+                
                 cur_step_preimg = previous_imgs[-his_len:]
                 cur_step_idx = len(previous_imgs[-his_len:])
                 cur_all_imgs = []
@@ -172,12 +172,12 @@ def build_standard_dataset(his_len=4, instr_level='high',test_spilt_n=3):
                     prompt += 'Step_' + str(i) + ':' + action_str + " .\n"
                     cur_all_imgs.append(previous_imgs[-his_len:][i])
                 
-                # Convert action to AITW format
+                
                 action_step = decode_action(action, info)
                 previous_actions.append(action_step)
                 previous_imgs.append(img_abs_path)
                 
-                # Build conversation format (exactly the same as AITW)
+                
                 conversations = []
                 conv_user = {"value": "", "from": "human"}
                 conv_user["value"] += prompt
@@ -207,22 +207,22 @@ def build_standard_dataset(his_len=4, instr_level='high',test_spilt_n=3):
     display_samples(train_data, "Training Set Samples")
     display_samples(test_data, "Test Set Samples")
     
-    # Shuffle data randomly
+    
     random.shuffle(train_data)
     random.shuffle(test_data)
     
-    # Save train and test datasets separately
+    
     train_filename = f"guiodyssey_standard_train_{instr_level}_llavaformat.json"
     test_filename = f"guiodyssey_standard_test_{instr_level}_llavaformat.json"
     
     train_output_path = os.path.join(output_dir, train_filename)
     test_output_path = os.path.join(output_dir, test_filename)
     
-    # Save train set
+    
     with open(train_output_path, 'w') as f:
         json.dump(train_data, f, indent=None, separators=(',', ':'), ensure_ascii=False)
     
-    # Save test set
+    
     with open(test_output_path, 'w') as f:
         json.dump(test_data, f, indent=None, separators=(',', ':'), ensure_ascii=False)
     
@@ -239,7 +239,7 @@ def main(args):
     
 
     test_spilt_n = 3
-    # Verify if data directory exists
+    
     if not os.path.exists(DATA_DIR):
         raise FileNotFoundError(f"Data directory does not exist: {DATA_DIR}")
     

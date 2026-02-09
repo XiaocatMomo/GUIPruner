@@ -23,10 +23,7 @@ def truncate_sequence(input_ids, labels, max_length, eos_token_id):
     return input_ids, labels
 
 def pad_sequence(sequences, padding_side='right', padding_value=0):
-    """
-    Pad a list of sequences to the same length.
-    sequences: list of tensors in [seq_len, *] shape
-    """
+
     assert padding_side in ['right', 'left']
     max_size = sequences[0].size()
     trailing_dims = max_size[1:]
@@ -42,8 +39,7 @@ def pad_sequence(sequences, padding_side='right', padding_value=0):
     return output
 
 def get_image_info(image_path, min_pixel, max_pixel):
-    # Using this because of process_vision_info function
-    # Need to fix this in the future    
+   
     
     messages = [
         {"role": "user", 
@@ -63,8 +59,7 @@ def get_image_info(image_path, min_pixel, max_pixel):
     return image_input[0]
 
 def get_video_info(video_path, max_pixels, fps):
-    # Using this because of process_vision_info function
-    # Need to fix this in the future
+
 
     messages = [
         {"role": "user", 
@@ -84,7 +79,7 @@ def get_video_info(video_path, max_pixels, fps):
     return video_input[0]
 
 class SupervisedDataset(Dataset):
-    """Dataset for supervised fine-tuning."""
+
 
     def __init__(
         self,
@@ -166,7 +161,7 @@ class SupervisedDataset(Dataset):
         all_pixel_values = []
         all_image_grid_thw = []
 
-        # Qwen2-VL uses a default system message so I've added this.
+        
         if len(SYSTEM_MESSAGE) > 0:
             system_message = f"{DEFAULT_IM_START_TOKEN}system\n{SYSTEM_MESSAGE}{DEFAULT_IM_END_TOKEN}\n"
             system_message_input_ids = processor.tokenizer(system_message, add_special_tokens=False, return_tensors='pt')['input_ids']
@@ -206,13 +201,10 @@ class SupervisedDataset(Dataset):
             all_labels.append(labels)
 
         
-        # There is no need for eos or bos tokens in the input_ids
-        # Qwen2-VL doees not use them
+
         input_ids = torch.cat(all_input_ids, dim=0).to(torch.long)
         labels = torch.cat(all_labels, dim=0).to(torch.long)
 
-        # eos_token_id = processor.tokenizer.convert_tokens_to_ids(DEFAULT_IM_END_TOKEN)
-        # input_ids, labels = truncate_sequence(input_ids, labels, self.max_length, eos_token_id)
 
         pixel_values = torch.cat(all_pixel_values, dim=0)
         image_thw = torch.cat(all_image_grid_thw, dim=0)
@@ -232,7 +224,7 @@ class SupervisedDataset(Dataset):
         return data_dict
 
 class DataCollatorForSupervisedDataset(object):
-    """Collate examples for supervised fine-tuning."""
+
 
     def __init__(self, pad_token_id: int):
         self.pad_token_id = pad_token_id
@@ -313,7 +305,7 @@ def llava_to_openai(conversations, is_video=False):
     return transformed_data
 
 def make_supervised_data_module_with_resize(processor, data_args):
-    """Make dataset and collator for supervised fine-tuning."""
+
     sft_dataset = SupervisedDataset(
         data_path=data_args.data_path, processor=processor, data_args=data_args
     )
@@ -325,7 +317,7 @@ def make_supervised_data_module_with_resize(processor, data_args):
 
 
 def make_supervised_data_module(processor, data_args):
-    """Make dataset and collator for supervised fine-tuning."""
+
     sft_dataset = SupervisedDataset(
         data_path=data_args.data_path, processor=processor, data_args=data_args
     )

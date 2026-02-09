@@ -202,7 +202,7 @@ class Qwen2VLConfig(PretrainedConfig):
         self.sliding_window = sliding_window
         self.max_window_layers = max_window_layers
 
-        # for backward compatibility
+
         if num_key_value_heads is None:
             num_key_value_heads = num_attention_heads
 
@@ -215,11 +215,7 @@ class Qwen2VLConfig(PretrainedConfig):
         self.attention_dropout = attention_dropout
         self.rope_scaling = rope_scaling
 
-        # Validate the correctness of rotary position embeddings parameters
-        # BC: if there is a 'type' field, move it to 'rope_type'.
-        # and change type from 'mrope' to 'default' because `mrope` does defeault RoPE calculations
-        # one can set it to "linear"/"dynamic" etc. to have scaled RoPE
-        # TODO: @raushan update config in the hub
+
         if self.rope_scaling is not None and "type" in self.rope_scaling:
             if self.rope_scaling["type"] == "mrope":
                 self.rope_scaling["type"] = "default"

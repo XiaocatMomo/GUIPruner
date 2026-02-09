@@ -20,7 +20,7 @@ VISION_START_TOKEN = "<|vision_start|>"
 VISION_END_TOKEN = "<|vision_end|>"
 SYSTEM_MESSAGE = "You are a helpful assistant."
 
-# Use the same prompt format as in GUIOdyssey_process.py
+
 PROMPT_ORIGIN = "Please generate the next move according to the instruction, previous actions, previous ui screenshot and current ui screenshot. Instruction: {}.\n"
 from PIL import Image, ImageDraw
 import torch
@@ -48,7 +48,7 @@ def str2bool(v):
 parser = argparse.ArgumentParser(description='Specify paths for saving and loading models.')
 
 
-parser.add_argument('--save_path', type=str, default="./output/Odssey/Qwen2_5-VL/4AI_baseline_lora",
+parser.add_argument('--save_path', type=str, default="./output/GUIOdyssey/Qwen2_5-VL/4AI_baseline_lora",
                     help='The path where the model will be saved')
 parser.add_argument('--model_path', type=str, default="./Qwen2_5-VL-finetune-code/Models/odysssey_baseline_lora",
                     help='The path where the model is loaded from')
@@ -69,7 +69,7 @@ parser.add_argument('--current_retention_ratio', type=float, default=0.75)
 
 
 
-# --- ours ---
+
 parser.add_argument('--keep_all_his', type=str2bool, default=False)
 parser.add_argument('--min_weight', type=float, default=0.2)
 parser.add_argument('--pruner_layer', type=int, default=2,
@@ -78,7 +78,7 @@ parser.add_argument('--pruner_layer', type=int, default=2,
 parser.add_argument('--bg_attn_ratio', type=float, default=0.3)
 
 
-device = 'cuda:3'
+device = 'cuda:0'
 
 args = parser.parse_args()
 
@@ -310,7 +310,7 @@ def generate_grounding(image_paths, query):
             
             keep_indices = torch.tensor(dense_patch_labels)
             keep_indices_list.append(keep_indices)
-            # print(f"keep_indices_list is {keep_indices_list}")
+            
 
     if len(keep_indices_list) > 0:
         keep_indices_list = torch.cat(keep_indices_list,dim=0).to(device)
@@ -331,7 +331,7 @@ def generate_grounding(image_paths, query):
     
     images[:-1] = processed_history_images
     
-    # Preparation for inference
+    
     text = processor.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True
     )
@@ -366,7 +366,7 @@ def main():
     print(f"Test file: {args.test_file}")
     print(f"History length: {args.his_num}")
     
-    # Load test dataset
+    
     if not os.path.exists(args.test_file):
         raise FileNotFoundError(f"Test file not found: {args.test_file}")
     
@@ -380,7 +380,7 @@ def main():
     outputs = []
     img_not_found = 0
     
-    # Process each test sample
+    
     for sample_idx, sample in enumerate(tqdm(test_data, desc="Evaluating")):
         try:
             conversations = sample.get("conversations", [])

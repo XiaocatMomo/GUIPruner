@@ -5,13 +5,11 @@ import warnings
 import os
 
 def disable_torch_init():
-    """
-    Disable the redundant torch default initialization to accelerate model creation.
-    """
+
     setattr(torch.nn.Linear, "reset_parameters", lambda self: None)
     setattr(torch.nn.LayerNorm, "reset_parameters", lambda self: None)
 
-# This code is borrowed from LLaVA
+
 def load_pretrained_model(model_path, model_base, model_name, load_8bit=False, load_4bit=False, 
                           device_map="auto", device="cuda", use_flash_attn=False, **kwargs):
     kwargs = {"device_map": device_map}
@@ -61,7 +59,7 @@ def load_pretrained_model(model_path, model_base, model_name, load_8bit=False, l
             model.lm_head.weight = torch.nn.Parameter(torch.empty(token_num, tokem_dim, device=model.device, dtype=model.dtype))
             model.model.embed_tokens.weight = torch.nn.Parameter(torch.empty(token_num, tokem_dim, device=model.device, dtype=model.dtype))
     if os.path.exists(model_path + '/non_lora_state_dict.bin'):
-        print('Loading additional Qwen2-VL weights...')
+        
         non_lora_trainables = torch.load(os.path.join(model_path, 'non_lora_state_dict.bin'), map_location='cpu')
         non_lora_trainables = {(k[11:] if k.startswith('base_model.') else k): v for k, v in non_lora_trainables.items()}
         if any(k.startswith('model.model.') for k in non_lora_trainables):
@@ -85,7 +83,7 @@ def load_pretrained_model(model_path, model_base, model_name, load_8bit=False, l
                 if original_modules[0].startswith('model.'):
                     corrected_modules = [m[6:] if m.startswith('model.') else m for m in original_modules]
                     adapter_config['target_modules'] = corrected_modules
-                    print(f"Corrected target_modules: removed 'model.' prefix from {len(corrected_modules)} modules")
+                    
                     
                     
                     backup_path = adapter_config_path + '.backup'
@@ -115,7 +113,7 @@ def get_model_name_from_path(model_path):
         return model_paths[-1]
     
 
-    # This code is borrowed from LLaVA
+    
 def view_trained_lora(model_path, model_base, model_name, load_8bit=False, load_4bit=False, 
                           device_map="auto", device="cuda", use_flash_attn=False, **kwargs):
     kwargs = {"device_map": device_map}
@@ -146,7 +144,7 @@ def view_trained_lora(model_path, model_base, model_name, load_8bit=False, load_
             del lora_cfg_pretrained.quantization_config
 
         non_lora_trainables = torch.load(os.path.join(model_path, 'non_lora_state_dict.bin'), map_location='cpu')
-        print(non_lora_trainables.keys())
+        
         
 
         non_lora_trainables = {(k[11:] if k.startswith('base_model.') else k): v for k, v in non_lora_trainables.items()}

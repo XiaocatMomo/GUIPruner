@@ -53,7 +53,7 @@ class TrainingArguments(TrainingArguments):
     merger_lr: Optional[float] = None
     lora_namespan_exclude: str = field(default=None, metadata={"help": "List of namespan to exclude for LoRA"})
     num_lora_modules: int = -1
-    # beta: float = 0.1
+    
     alpha: float = 50
     drop_k: int = 3
     b1: float = 1
