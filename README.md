@@ -102,4 +102,4 @@ The script reports, and writes to `--save_path`:
 
 ## Notes
 
-- The full code, configs, and released checkpoints will be made available after the paper is accepted.
+- The full code will be made available after the paper is accepted.
