@@ -23,7 +23,7 @@ from transformers.models.qwen2_5_vl.modeling_qwen2_5_vl import (
     create_causal_mask,
 
 )
-import time
+
 
 
 
@@ -52,6 +52,7 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
         current_block_end: Optional[int] = None,
         current_retention_ratio: Optional[float] = None,
         bg_attn_ratio: Optional[float] = None,
+        text_query_indices: Optional[torch.Tensor] = None,
         **kwargs: Unpack[FlashAttentionKwargs],
      ) -> Union[tuple, BaseModelOutputWithPast]:
         output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
@@ -72,7 +73,7 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                 )
                 use_cache = False
 
-        
+        # torch.jit.trace() doesn't support cache objects in the output
         if use_cache and past_key_values is None and not torch.jit.is_tracing():
             past_key_values = DynamicCache()
 
@@ -85,21 +86,31 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                 past_seen_tokens, past_seen_tokens + inputs_embeds.shape[1], device=inputs_embeds.device
             )
 
-       
+        # the hard coded `3` is for temporal, height and width.
         if position_ids is None:
             position_ids = cache_position.view(1, 1, -1).expand(3, inputs_embeds.shape[0], -1)
         elif position_ids.ndim == 2:
             position_ids = position_ids[None, ...].expand(3, position_ids.shape[0], -1)
 
+        # NOTE: we need to pass text position ids for packing. Qwen2-VL uses 3D positions
+        # where each dim indicates visual spatial positions for temporal/height/width grids.
+        # There are two scenarios when FA2-like packed masking might be activated.
+        # 1. User specifically passed packed `position_ids` and no attention mask.
+        #    In this case we expect the useer to create correct position ids for all 3 grids
+        #    and prepend text-only position ids to it. The final tensor will be [4, bs, seq-len]
+        # 2. User runs forward with no attention mask and no position ids. In this case, position ids
+        #    are prepared by the model (`get_rope_index`) as `[4, bs, seq-len]` tensor. Text-only positions are
+        #    prepended by us when creating positions so that the mask is constructed correctly. NOTE: failing to pass
+        #    text-only positions will cause incorrect mask construction, do not change `prepare_input_for_generation`
         if position_ids.ndim == 3 and position_ids.shape[0] == 4:
             text_position_ids = position_ids[0]
             position_ids = position_ids[1:]
         else:
             text_position_ids = position_ids[0]
 
-        
+        # It may already have been prepared by e.g. `generate`
         if not isinstance(causal_mask_mapping := attention_mask, dict):
-            
+            # Prepare mask arguments
             mask_kwargs = {
                 "config": self.config,
                 "input_embeds": inputs_embeds,
@@ -108,20 +119,20 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                 "past_key_values": past_key_values,
                 "position_ids": text_position_ids,
             }
-            
+            # Create the masks
             causal_mask_mapping = {
                 "full_attention": create_causal_mask(**mask_kwargs),
             }
-            
+            # The sliding window alternating layers are not always activated depending on the config
             if self.has_sliding_layers:
                 causal_mask_mapping["sliding_attention"] = create_sliding_window_causal_mask(**mask_kwargs)
 
         hidden_states = inputs_embeds
 
-       
+        # create position embeddings to be shared across the decoder layers
         position_embeddings = self.rotary_emb(hidden_states, position_ids)
 
-        
+        # decoder layers
         all_hidden_states = () if output_hidden_states else None
         all_self_attns = () if output_attentions else None
 
@@ -187,6 +198,7 @@ class Qwen2_5_VLTextModel_Ours(Qwen2_5_VLTextModel):
                         block_end=current_block_end,
                         device=hidden_states.device,
                         bg_attn_ratio=bg_attn_ratio,
+                        text_query_indices=text_query_indices,
                     )
 
                     final_retention_mask = torch.ones(hidden_states.shape[1], dtype=torch.bool, device=hidden_states.device)
@@ -313,7 +325,9 @@ class Qwen2_5_VLModel_ours(Qwen2_5_VLModel):
             n_image_features = image_embeds.shape[0]
             if not is_torchdynamo_compiling() and n_image_tokens != n_image_features:
                 print(f"Image features and image tokens do not match: tokens: {n_image_tokens}, features {n_image_features}")
-
+                # raise ValueError(
+                #     f"Image features and image tokens do not match: tokens: {n_image_tokens}, features {n_image_features}"
+                # )
             image_embeds = image_embeds.to(inputs_embeds.device, inputs_embeds.dtype)
             inputs_embeds = inputs_embeds.masked_scatter(image_mask, image_embeds)
 
@@ -341,7 +355,10 @@ class Qwen2_5_VLModel_ours(Qwen2_5_VLModel):
             inputs_embeds = inputs_embeds.masked_scatter(video_mask, video_embeds)
 
         if position_ids is None:
-
+            # Calculate RoPE index once per generation in the pre-fill stage only.
+            # When compiling, we can't check tensor values thus we check only input length
+            # It is safe to assume that `length!=1` means we're in pre-fill because compiled
+            # models currently cannot do asssisted decoding
             prefill_compiled_stage = is_torchdynamo_compiling() and (
                 (input_ids is not None and input_ids.shape[1] != 1)
                 or (inputs_embeds is not None and inputs_embeds.shape[1] != 1)
@@ -467,6 +484,7 @@ def infer_image_size(block_len, image_grid_thw):
 
 
 
+
 def SSP(
     attn_weights: torch.Tensor,
     keep_indices: torch.Tensor,
@@ -475,34 +493,41 @@ def SSP(
     block_end: int,
     device: torch.device,
     bg_attn_ratio: float = 0.5,
+    text_query_indices: torch.Tensor = None,
     **kwargs
  ) -> torch.Tensor:
 
+
     block_len = block_end - block_start
     keep_indices = keep_indices.view(-1)[:block_len]
-    
+
     total_keep = max(1, int(block_len * current_retention_ratio))
-    
-    attn_received = attn_weights.mean(dim=0).sum(dim=0)
+
+
+    a = attn_weights.mean(dim=0)  
+    if text_query_indices is not None and text_query_indices.numel() > 0:
+        attn_received = a.index_select(0, text_query_indices.to(a.device)).sum(dim=0)
+    else:
+        attn_received = a.sum(dim=0)  
     block_attn = attn_received[block_start:block_end]
-    
-    fg_mask = (keep_indices == 1) 
+
+    fg_mask = (keep_indices == 1) | (keep_indices == 0)
     bg_mask = (keep_indices == -1)
-    
+
     fg_indices = fg_mask.nonzero(as_tuple=True)[0]
     bg_indices = bg_mask.nonzero(as_tuple=True)[0]
-    
+
     keep_mask = torch.zeros(block_len, dtype=torch.bool, device=device)
-    
-   
+
+
     num_fg_keep = min(max(1, int(fg_indices.numel() * current_retention_ratio)), total_keep) if fg_indices.numel() > 0 else 0
     if num_fg_keep > 0:
         fg_attn = block_attn[fg_indices]
         _, top_fg_idx = torch.topk(fg_attn, min(num_fg_keep, fg_indices.numel()))
         keep_mask[fg_indices[top_fg_idx]] = True
-    
+
     remaining_quota = total_keep - keep_mask.sum().item()
-    
+
 
     if remaining_quota > 0 and bg_indices.numel() > 0:
 
@@ -513,7 +538,7 @@ def SSP(
             _, top_bg_idx = torch.topk(bg_attn, min(num_bg_attn_keep, bg_indices.numel()))
             keep_mask[bg_indices[top_bg_idx]] = True
             remaining_quota -= num_bg_attn_keep
-    
+
 
     if remaining_quota > 0:
         unselected = (~keep_mask).nonzero(as_tuple=True)[0]
@@ -521,7 +546,7 @@ def SSP(
             num_sample = min(int(remaining_quota), unselected.numel())
             sample_idx = torch.linspace(0, unselected.numel() - 1, steps=num_sample, device=device).long()
             keep_mask[unselected[sample_idx]] = True
-    
+
     return keep_mask
 
 
@@ -633,6 +658,11 @@ class Qwen2_5_VLForConditionalGeneration_ours(Qwen2_5_VLForConditionalGeneration
             if len(visual_blocks) > 0:
                 current_block_start, current_block_end = visual_blocks[-1]
 
+       
+        text_query_indices = None
+        if select_pixel and input_ids is not None:
+            text_query_indices = (input_ids[0] != self.config.image_token_id).nonzero(as_tuple=True)[0]
+
         outputs = self.model(
             input_ids=input_ids,
             pixel_values=pixel_values,
@@ -653,6 +683,7 @@ class Qwen2_5_VLForConditionalGeneration_ours(Qwen2_5_VLForConditionalGeneration
             keep_indices=keep_indices,
             current_block_start=current_block_start,
             current_block_end=current_block_end,
+            text_query_indices=text_query_indices,
             current_retention_ratio=self.current_retention_ratio,
             bg_attn_ratio=self.bg_attn_ratio,
             **kwargs,
@@ -660,7 +691,7 @@ class Qwen2_5_VLForConditionalGeneration_ours(Qwen2_5_VLForConditionalGeneration
 
         hidden_states = outputs[0]
 
-        
+        # Only compute necessary logits, and do not upcast them to float if we are not computing the loss
         slice_indices = slice(-logits_to_keep, None) if isinstance(logits_to_keep, int) else logits_to_keep
         logits = self.lm_head(hidden_states[:, slice_indices, :])
 
