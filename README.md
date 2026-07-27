@@ -89,13 +89,6 @@ We fine-tune the base VLM with LoRA and then merge the adapter into the base wei
 bash scripts/finetune_odyssey.sh
 ```
 
-The script performs, for each model:
-
-1. LoRA fine-tuning with DeepSpeed ZeRO-2 (`src/training/train_resize.py`).
-2. Adapter merging into the base model (`src/merge_lora_weights.py`).
-
-Adjust `--include localhost:0,1,2,3`, batch size, and paths inside the script to match your hardware.
-
 ---
 
 ## Inference / Evaluation
