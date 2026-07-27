@@ -96,7 +96,7 @@ The script reports, and writes to `--save_path`:
 - `step_acc` — full-step (exact action) accuracy
 - `grounding_acc` — click-point grounding accuracy (within-distance match)
 
-Set `--way ours` to run GUIPruner; other values disable pruning for baseline comparison.
+
 
 ---
 
