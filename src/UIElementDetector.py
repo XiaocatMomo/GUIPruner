@@ -295,71 +295,8 @@ class UIElementDetector:
 
         return elements
 
+
     def generate_dense_patch_labels(self, image: np.ndarray, 
-                                     resized_h: int, resized_w: int,
-                                     patch_size: int = 28,
-                                     nearby_distance: int = 20) -> np.ndarray:
-
-        ori_h, ori_w = image.shape[:2]
-        
-       
-        scale_x = resized_w / ori_w
-        scale_y = resized_h / ori_h
-        
-        
-        patch_rows = resized_h // patch_size
-        patch_cols = resized_w // patch_size
-        
-        
-        dense_map = np.full((patch_rows, patch_cols), -1, dtype=np.int32)
-        
-        
-        elements = self.detect(image, merge_overlap=True, merge_nearby=True, 
-                              nearby_distance=nearby_distance)
-        
-        if len(elements) == 0:
-            return dense_map
-        
-
-        patch_x_starts = np.arange(patch_cols) * patch_size
-        patch_x_ends = patch_x_starts + patch_size
-        patch_y_starts = np.arange(patch_rows) * patch_size
-        patch_y_ends = patch_y_starts + patch_size
-        
-        
-        for elem in elements:
-            x, y, w, h = elem['bbox']
-            
-            
-            x_min_resized = x * scale_x
-            y_min_resized = y * scale_y
-            x_max_resized = (x + w) * scale_x
-            y_max_resized = (y + h) * scale_y
-            
-            
-            col_start = max(0, int(x_min_resized // patch_size))
-            col_end = min(patch_cols, int(np.ceil(x_max_resized / patch_size)))
-            row_start = max(0, int(y_min_resized // patch_size))
-            row_end = min(patch_rows, int(np.ceil(y_max_resized / patch_size)))
-            
-            
-            for row in range(row_start, row_end):
-                for col in range(col_start, col_end):
-                    
-                    is_border = False
-                    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                        nr, nc = row + dr, col + dc
-                        
-                        if not (row_start <= nr < row_end and col_start <= nc < col_end):
-                            is_border = True
-                            break
-                    
-                    if is_border and dense_map[row, col] == -1:
-                        dense_map[row, col] = 1
-        
-        return dense_map
-
-    def generate_dense_patch_labels_fast(self, image: np.ndarray, 
                                           resized_h: int, resized_w: int,
                                           patch_size: int = 28,
                                           nearby_distance: int = 20) -> np.ndarray:
