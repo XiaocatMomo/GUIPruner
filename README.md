@@ -29,7 +29,6 @@ pip install torch==2.9.0 torchvision==0.24.0
 pip install -r requirements.txt
 ```
 
-> `flash-attn` is used for the Qwen2-VL path. If your environment does not support FlashAttention, install a compatible build or disable it via the corresponding flags.
 
 ---
 
