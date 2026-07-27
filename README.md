@@ -1,6 +1,6 @@
 # GUIPruner
 
-**GUIPruner** is a training-free visual token pruning framework for GUI agents built on top of vision-language models (Qwen2-VL / Qwen2.5-VL). Multi-step GUI navigation feeds the model a long history of screenshots plus a high-resolution current screenshot, which produces a large number of visual tokens and makes inference expensive. GUIPruner reduces this cost from two complementary angles:
+**GUIPruner** is a training-free visual token pruning framework for GUI agents built on top of vision-language models. Multi-step GUI navigation feeds the model a long history of screenshots plus a high-resolution current screenshot, which produces a large number of visual tokens and makes inference expensive. GUIPruner reduces this cost from two complementary angles:
 
 - **Spatial pruning (current screenshot).** A lightweight, detector-based module (`UIElementDetector`) locates candidate UI elements and produces dense patch-level labels. Patches that fall on interactive UI regions are kept, while background patches are pruned or down-weighted, so the model focuses its budget on actionable areas.
 - **Temporal-aware resizing (history screenshots).** The `TAR` (Temporal-Aware Resize) module allocates a token budget across historical screenshots according to their recency — older frames are compressed more aggressively and recent frames retain more detail — while preserving each image's aspect ratio and patch alignment.
