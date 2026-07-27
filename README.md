@@ -47,9 +47,8 @@ data/
     ├── screenshots/
     │   └── images/
     │       └── screenshots/        # all screenshot images
-    ├── annotations/                # per-episode annotation .json files
-    └── splits/
-        └── random_split.json       # official train/test split
+    └── annotations/                # per-episode annotation .json files
+
 ```
 
 You will also need the base VLM weights, placed under `./data/models`:
