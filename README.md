@@ -14,7 +14,6 @@ Together these keep task-relevant information while substantially cutting the vi
 - [Installation](#installation)
 - [Dataset Preparation](#dataset-preparation)
 - [Data Processing](#data-processing)
-- [Training](#training)
 - [Inference / Evaluation](#inference--evaluation)
 
 ---
@@ -81,15 +80,6 @@ Each sample contains the instruction, the history of previous actions, up to `hi
 
 ---
 
-## Training
-
-We fine-tune the base VLM with LoRA and then merge the adapter into the base weights. The provided script covers both Qwen2-VL-2B and Qwen2.5-VL-7B:
-
-```bash
-bash scripts/finetune_odyssey.sh
-```
-
----
 
 ## Inference / Evaluation
 
