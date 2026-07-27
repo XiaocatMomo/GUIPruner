@@ -72,10 +72,10 @@ parser.add_argument('--current_retention_ratio', type=float, default=0.75)
 
 parser.add_argument('--keep_all_his', type=str2bool, default=False)
 parser.add_argument('--min_weight', type=float, default=0.2)
-parser.add_argument('--pruner_layer', type=int, default=2,
+parser.add_argument('--pruner_layer', type=int, default=14,
                     help='pruner_layer')
 
-parser.add_argument('--bg_attn_ratio', type=float, default=0.3)
+parser.add_argument('--bg_attn_ratio', type=float, default=0.5)
 
 
 device = 'cuda:0'
