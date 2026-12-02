@@ -15,7 +15,9 @@ from transformers.models.qwen2_vl.modeling_qwen2_vl import (
     _CONFIG_FOR_DOC,
     Qwen2VLModel,
     BaseModelOutputWithPast,
-    AttentionMaskConverter
+    AttentionMaskConverter,
+    Qwen2VLAttention,
+    Qwen2VLFlashAttention2,
 )
 
 
@@ -126,6 +128,9 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
                     position_embeddings,
                 )
             else:
+                use_eager = layer_output_attentions and isinstance(decoder_layer.self_attn, Qwen2VLFlashAttention2)
+                if use_eager:
+                    decoder_layer.self_attn.__class__ = Qwen2VLAttention
                 layer_outputs = decoder_layer(
                     hidden_states,
                     attention_mask=causal_mask,
@@ -136,6 +141,8 @@ class Qwen2VLModel_Ours(Qwen2VLModel):
                     cache_position=cache_position,
                     position_embeddings=position_embeddings,
                 )
+                if use_eager:
+                    decoder_layer.self_attn.__class__ = Qwen2VLFlashAttention2
 
             hidden_states = layer_outputs[0]
 

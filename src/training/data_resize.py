@@ -6,7 +6,7 @@ import torch
 import transformers
 import ujson as json
 from torch.utils.data import Dataset
-from my_qwen_vl_utils import process_vision_info_with_resize
+from .my_qwen_vl_utils import process_vision_info_with_resize
 
 from .params import DataArguments
 from .constants import *

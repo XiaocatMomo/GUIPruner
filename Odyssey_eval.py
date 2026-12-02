@@ -27,6 +27,7 @@ import torch
 import time
 import datetime
 from src.UIElementDetector import UIElementDetector
+from src.qwen3vl_action_parse import extract_action
 from pathlib import Path
 import math
 
@@ -82,8 +83,19 @@ device = 'cuda:0'
 
 args = parser.parse_args()
 
-   
-if "Qwen2_5-VL" in args.model_path:
+
+from transformers import AutoConfig
+model_type = getattr(AutoConfig.from_pretrained(args.model_path), "model_type", "")
+
+if model_type == "qwen3_vl":
+    print(f"-------------Qwen3-VL (GUI-Owl-1.5)---------------")
+    from src.model_file.qwen3_vl.qwen3vl_ours import (
+        Qwen3VLForConditionalGeneration_ours,
+    )
+    model = Qwen3VLForConditionalGeneration_ours.from_pretrained(
+        args.model_path, torch_dtype=torch.bfloat16, device_map=device, attn_implementation="flash_attention_2"
+    )
+elif "Qwen2_5-VL" in args.model_path:
     print(f"-------------Qwen2_5-VL---------------")
     from src.model_file.qwen2_5_vl.qwen2_5vl_ours import (
         Qwen2_5_VLForConditionalGeneration_ours,
@@ -101,6 +113,8 @@ else:
 
 
 model.bg_attn_ratio = args.bg_attn_ratio
+model.pruner_layer = args.pruner_layer
+model.current_retention_ratio = args.current_retention_ratio
 
 
 
@@ -147,7 +161,9 @@ with open(file_path, 'a', encoding='utf-8') as f:
 min_pixels = 200704
 max_pixels = 1003520
 
-if "Qwen2_5-VL" in args.model_path or "Qwen2.5-VL" in args.model_path:
+if model_type == "qwen3_vl":
+    processor = AutoProcessor.from_pretrained(args.model_path)
+elif "Qwen2_5-VL" in args.model_path or "Qwen2.5-VL" in args.model_path:
     processor = AutoProcessor.from_pretrained("./data/models/Qwen2.5-VL-7B-Instruct")
 else:
     processor = AutoProcessor.from_pretrained("./data/models/Qwen2-VL-2B-Instruct")
@@ -262,16 +278,45 @@ def preprocess_json_string(s):
     
     return s
 
+QWEN3VL_SYSTEM_PROMPT = (
+    "You are a GUI agent operating an Android phone. You are given a task instruction, "
+    "the current UI screenshot, and optionally previous screenshots together with the actions "
+    "already taken. Predict the SINGLE next action.\n"
+    "\n"
+    "Output rules:\n"
+    "- Respond with ONE line of compact JSON and nothing else. Your reply MUST start with '{' and end with '}'.\n"
+    "- Do NOT add any prefix (such as 'Action:'), reasoning, explanation, markdown, or code fence.\n"
+    "- \"action\" is the action name (a string). Only use the action names listed below.\n"
+    "- Coordinates are integers in a 0-1000 normalized space (x: left->right, y: top->bottom) "
+    "and MUST be written as a parenthesis tuple, e.g. \"coordinate\": (500, 300).\n"
+    "\n"
+    "Action space (GUI-Odyssey):\n"
+    "- Click an element: {\"action\": \"click\", \"coordinate\": (x, y)}\n"
+    "- Long press an element: {\"action\": \"long_press\", \"coordinate\": (x, y)}\n"
+    "- Type text: {\"action\": \"type\", \"text\": \"text to type\"}\n"
+    "- Scroll (swipe) the screen: {\"action\": \"scroll\", \"direction\": \"up|down|left|right\"}\n"
+    "- Press back: {\"action\": \"navigate_back\"}\n"
+    "- Press home: {\"action\": \"navigate_home\"}\n"
+    "- Open recent apps (app switch): {\"action\": \"recent_apps\"}\n"
+    "- Task complete: {\"action\": \"task_complete\"}\n"
+    "- Task incomplete: {\"action\": \"task_impossible\"}"
+)
+
+
+
 def generate_grounding(image_paths, query):
     """Generate action prediction from model"""
-    messages = [
+    messages = []
+    if model_type == "qwen3_vl":
+        messages.append({"role": "system", "content": [{"type": "text", "text": QWEN3VL_SYSTEM_PROMPT}]})
+    messages.append(
         {
             "role": "user",
             "content": [
                 {"type": "text", "text": query},
             ],
         }
-    ]
+    )
 
     images = [] 
     keep_indices_list=[]
@@ -407,6 +452,8 @@ def main():
                 continue
 
             pred_action = generate_grounding(image_paths, user_content)
+            if model_type == "qwen3_vl":
+                pred_action = extract_action(pred_action, "odyssey")
             
 
             outputs.append({

@@ -212,8 +212,8 @@ def build_standard_dataset(his_len=4, instr_level='high',test_spilt_n=3):
     random.shuffle(test_data)
     
     
-    train_filename = f"guiodyssey_standard_train_{instr_level}_format.json"
-    test_filename = f"guiodyssey_standard_test_{instr_level}_format.json"
+    train_filename = f"guiodyssey_standard_train_{instr_level}_llavaformat.json"
+    test_filename = f"guiodyssey_standard_test_{instr_level}_llavaformat.json"
     
     train_output_path = os.path.join(output_dir, train_filename)
     test_output_path = os.path.join(output_dir, test_filename)
