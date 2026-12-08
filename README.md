@@ -17,6 +17,7 @@ Together these keep task-relevant information while substantially cutting the vi
 - [Fine-tuning](#fine-tuning)
 - [Inference / Evaluation](#inference--evaluation)
 - [GUI-Owl-1.5 (Qwen3-VL)](#gui-owl-15-qwen3-vl)
+- [Visualizations](#visualizations)
 - [Acknowledgements](#acknowledgements)
 
 ---
@@ -199,6 +200,12 @@ python Odyssey_eval.py \
 ```
 
 For GUI-Owl-1.5, a system prompt describing the action space is added and the model's semantic action (e.g. `click`, `scroll`) is mapped back to the dataset's action format by `src/qwen3vl_action_parse.py` before scoring.
+
+---
+
+## Visualizations
+
+The visualizations shown in the paper are provided in [`assets/`](assets).
 
 ---
 
